@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Handball Strike – Results</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3347;
+    --text: #e2e8f0;
+    --muted: #8892a4;
+    --green: #22c55e;
+    --red: #ef4444;
+    --blue: #60a5fa;
+    --yellow: #fbbf24;
+    --accent: #818cf8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, sans-serif; font-size: 14px; min-height: 100vh; }
+  a { color: var(--accent); text-decoration: none; }
+
+  .header { padding: 24px 20px 16px; border-bottom: 1px solid var(--border); }
+  .header h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.3px; }
+  .header .sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
+
+  .main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+
+  /* Stats grid */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .stat-card .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px; }
+  .stat-card .value { font-size: 20px; font-weight: 700; }
+  .stat-card .value.pos { color: var(--green); }
+  .stat-card .value.neg { color: var(--red); }
+  .stat-card .value.neu { color: var(--blue); }
+  .stat-card .sub-val { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+  /* Chart */
+  .chart-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 24px; }
+  .chart-wrap h2 { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 14px; }
+  .chart-wrap canvas { max-height: 220px; }
+
+  /* Section headers */
+  .section-title { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+
+  /* Filters */
+  .filters { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .filters select, .filters input {
+    background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+    padding: 6px 10px; border-radius: 6px; font-size: 13px; outline: none;
+  }
+  .filters select:focus, .filters input:focus { border-color: var(--accent); }
+  .filter-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+
+  /* Open bets */
+  .open-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 24px; }
+  .open-bet { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); gap: 10px; flex-wrap: wrap; }
+  .open-bet:last-child { border-bottom: none; }
+  .open-bet .fixture { font-weight: 600; font-size: 13px; }
+  .open-bet .meta { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .open-bet .right { text-align: right; white-space: nowrap; }
+  .open-bet .stake { color: var(--yellow); font-size: 13px; font-weight: 600; }
+  .open-bet .odds-val { color: var(--blue); font-size: 12px; }
+  .badge-pending { background: #3b2f00; color: var(--yellow); border-radius: 4px; padding: 1px 6px; font-size: 10px; font-weight: 600; }
+  .empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
+
+  /* Table */
+  .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin-bottom: 24px; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th { background: var(--surface2); padding: 10px 12px; text-align: left; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--surface2); }
+  tbody td { padding: 9px 12px; font-size: 13px; }
+  .td-date { color: var(--muted); white-space: nowrap; }
+  .td-fixture { font-weight: 500; }
+  .td-sel { color: var(--muted); font-size: 12px; }
+  .td-odds { color: var(--blue); font-weight: 600; }
+  .td-stake { color: var(--muted); }
+  .td-pl { font-weight: 700; }
+  .td-pl.pos { color: var(--green); }
+  .td-pl.neg { color: var(--red); }
+  .td-pl.pu { color: var(--muted); }
+  .badge { border-radius: 4px; padding: 2px 7px; font-size: 11px; font-weight: 700; display: inline-block; }
+  .badge-w { background: #14532d; color: var(--green); }
+  .badge-l { background: #450a0a; color: var(--red); }
+  .badge-pu { background: #1e293b; color: var(--muted); }
+
+  /* Loading */
+  #loading { text-align: center; padding: 60px 20px; color: var(--muted); }
+  #error { color: var(--red); text-align: center; padding: 40px 20px; }
+  .spinner { display: inline-block; width: 28px; height: 28px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 12px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Pagination */
+  .pagination { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; border-top: 1px solid var(--border); background: var(--surface); }
+  .pagination button { background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 5px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+  .pagination button:disabled { opacity: 0.35; cursor: default; }
+  .pagination button:not(:disabled):hover { border-color: var(--accent); color: var(--accent); }
+  .pagination .page-info { font-size: 12px; color: var(--muted); }
+
+  @media (max-width: 600px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    table { font-size: 12px; }
+    thead th, tbody td { padding: 8px 8px; }
+    .col-sel, .col-mkt, .col-book { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="main" style="padding-top:0;padding-bottom:0;">
+    <h1>Handball Strike – Results</h1>
+    <div class="sub" id="last-updated">Loading…</div>
+  </div>
+</div>
+
+<div class="main">
+  <div id="loading">
+    <div class="spinner"></div><br>Fetching bets…
+  </div>
+  <div id="error" style="display:none;"></div>
+  <div id="content" style="display:none;">
+
+    <!-- Stats -->
+    <div class="stats" id="stats-grid"></div>
+
+    <!-- Equity curve -->
+    <div class="chart-wrap">
+      <h2>Cumulative P/L</h2>
+      <canvas id="eqChart"></canvas>
+    </div>
+
+    <!-- Open bets -->
+    <div class="section-title">Open Bets</div>
+    <div class="open-wrap" id="open-bets-wrap">
+      <div class="empty">No open bets.</div>
+    </div>
+
+    <!-- Filters -->
+    <div class="section-title">Settled History</div>
+    <div class="filters">
+      <div>
+        <div class="filter-label">League</div>
+        <select id="f-league"><option value="">All leagues</option></select>
+      </div>
+      <div>
+        <div class="filter-label">Bookmaker</div>
+        <select id="f-book"><option value="">All</option></select>
+      </div>
+      <div>
+        <div class="filter-label">Result</div>
+        <select id="f-result">
+          <option value="">All</option>
+          <option value="Y">Win</option>
+          <option value="N">Loss</option>
+          <option value="PU">Push</option>
+        </select>
+      </div>
+      <div>
+        <div class="filter-label">Search</div>
+        <input type="text" id="f-search" placeholder="Fixture / selection…" style="width:200px;">
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="col-date">Date</th>
+            <th class="col-book">Book</th>
+            <th class="col-league">League</th>
+            <th class="col-fix">Fixture</th>
+            <th class="col-sel">Selection</th>
+            <th class="col-mkt">Market</th>
+            <th class="col-odds">Odds</th>
+            <th class="col-stake">Stake</th>
+            <th class="col-res">Result</th>
+            <th class="col-pl">P/L</th>
+          </tr>
+        </thead>
+        <tbody id="bet-tbody"></tbody>
+      </table>
+      <div class="pagination" id="pagination"></div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+
+<script>
+const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQfKBOqTRyAU3Dv4xWlAxjVPPlH1k8845dq5gETpJz6u1pP6HDLoY0gxKAVyc-4gtDTkEvgLMg0Agk3/pub?gid=1540405304&single=true&output=csv';
+const PAGE_SIZE = 50;
+
+let allBets = [], filteredBets = [], currentPage = 0, eqChart = null;
+
+// ── CSV parser ──────────────────────────────────────────────────────────────
+function parseCSV(text) {
+  const rows = [];
+  let i = 0, n = text.length;
+  while (i < n) {
+    const row = [];
+    while (i < n && text[i] !== '\n') {
+      if (text[i] === '"') {
+        i++;
+        let cell = '';
+        while (i < n) {
+          if (text[i] === '"' && text[i+1] === '"') { cell += '"'; i += 2; }
+          else if (text[i] === '"') { i++; break; }
+          else { cell += text[i++]; }
+        }
+        row.push(cell);
+        if (text[i] === ',') i++;
+      } else {
+        let cell = '';
+        while (i < n && text[i] !== ',' && text[i] !== '\n') cell += text[i++];
+        row.push(cell);
+        if (text[i] === ',') i++;
+      }
+    }
+    if (text[i] === '\n') i++;
+    rows.push(row);
+  }
+  return rows;
+}
+
+function parseStake(s) {
+  const v = s.replace(/\$/g, '').replace(/\s/g, '');
+  return parseFloat(v) || 0;
+}
+
+function parsePL(win, stake, odds) {
+  if (win === 'Y') return stake * (odds - 1);
+  if (win === 'N') return -stake;
+  return 0; // PU or P
+}
+
+// ── Fetch & process ─────────────────────────────────────────────────────────
+async function loadData() {
+  try {
+    const res = await fetch(CSV_URL);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    const rows = parseCSV(text);
+
+    // Find header row
+    let hIdx = -1;
+    for (let i = 0; i < rows.length; i++) {
+      if (rows[i][0] && rows[i][0].trim() === 'Date' &&
+          rows[i][1] && rows[i][1].trim() === 'Bookmaker') {
+        hIdx = i; break;
+      }
+    }
+    if (hIdx < 0) throw new Error('Header row not found');
+
+    const headers = rows[hIdx].map(h => h.trim().replace(/\n/g, ' '));
+    const ci = name => headers.findIndex(h => h === name || h.replace(/\s+/g, ' ').trim() === name);
+
+    const iDate  = ci('Date');
+    const iBook  = ci('Bookmaker');
+    const iLeague= ci('Sport / League');
+    const iFix   = ci('Fixture / Event');
+    const iMkt   = ci('Market');
+    const iSel   = ci('Selection');
+    const iStake = ci('Stake');
+    const iOdds  = ci('Odds');
+    const iWin   = ci('Win');
+
+    const bets = [];
+    for (let i = hIdx + 1; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r[iDate] || !r[iDate].trim()) continue;
+      const stake = parseStake(r[iStake] || '');
+      const odds  = parseFloat((r[iOdds] || '').trim()) || 0;
+      const win   = (r[iWin] || '').trim();
+      const pl    = parsePL(win, stake, odds);
+      bets.push({
+        date:    r[iDate].trim(),
+        book:    (r[iBook]   || '').trim(),
+        league:  (r[iLeague] || '').trim(),
+        fixture: (r[iFix]    || '').trim(),
+        market:  (r[iMkt]    || '').trim(),
+        sel:     (r[iSel]    || '').trim(),
+        stake, odds, win, pl,
+      });
+    }
+    return bets;
+  } catch (e) {
+    throw e;
+  }
+}
+
+// ── Stats ───────────────────────────────────────────────────────────────────
+function buildStats(bets) {
+  const settled = bets.filter(b => b.win === 'Y' || b.win === 'N' || b.win === 'PU');
+  const W  = bets.filter(b => b.win === 'Y').length;
+  const L  = bets.filter(b => b.win === 'N').length;
+  const PU = bets.filter(b => b.win === 'PU').length;
+  const P  = bets.filter(b => b.win === 'P').length;
+  const staked = settled.reduce((s, b) => s + (b.win !== 'PU' ? b.stake : 0), 0);
+  const pl     = settled.reduce((s, b) => s + b.pl, 0);
+  const roi    = staked > 0 ? pl / staked * 100 : 0;
+  const avgOdds = (W + L) > 0
+    ? bets.filter(b => b.win === 'Y' || b.win === 'N').reduce((s, b) => s + b.odds, 0) / (W + L)
+    : 0;
+
+  const plSign = pl >= 0 ? 'pos' : 'neg';
+  const roiSign = roi >= 0 ? 'pos' : 'neg';
+
+  document.getElementById('stats-grid').innerHTML = `
+    <div class="stat-card">
+      <div class="label">Record</div>
+      <div class="value neu">${W}–${L}${PU ? '–' + PU + 'PU' : ''}</div>
+      <div class="sub-val">${P} pending</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">P/L</div>
+      <div class="value ${plSign}">${pl >= 0 ? '+' : ''}${pl.toFixed(2)}u</div>
+      <div class="sub-val">${staked.toFixed(2)}u staked</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">ROI</div>
+      <div class="value ${roiSign}">${roi >= 0 ? '+' : ''}${roi.toFixed(1)}%</div>
+      <div class="sub-val">${settled.length} settled</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Win Rate</div>
+      <div class="value neu">${(W + L) > 0 ? (W / (W + L) * 100).toFixed(1) : '0.0'}%</div>
+      <div class="sub-val">avg odds ${avgOdds.toFixed(2)}</div>
+    </div>
+  `;
+}
+
+// ── Equity curve ────────────────────────────────────────────────────────────
+function buildChart(bets) {
+  const settled = bets.filter(b => b.win === 'Y' || b.win === 'N' || b.win === 'PU');
+  let cum = 0;
+  const labels = ['Start'];
+  const data   = [0];
+  for (const b of settled) {
+    cum += b.pl;
+    labels.push(b.date);
+    data.push(parseFloat(cum.toFixed(2)));
+  }
+
+  if (eqChart) eqChart.destroy();
+  const ctx = document.getElementById('eqChart').getContext('2d');
+  const finalPL = data[data.length - 1];
+  const lineColor = finalPL >= 0 ? '#22c55e' : '#ef4444';
+
+  eqChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        data,
+        borderColor: lineColor,
+        borderWidth: 2,
+        pointRadius: 0,
+        fill: true,
+        backgroundColor: (ctx) => {
+          const chart = ctx.chart;
+          const { ctx: c, chartArea } = chart;
+          if (!chartArea) return 'transparent';
+          const grad = c.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+          grad.addColorStop(0, lineColor + '30');
+          grad.addColorStop(1, lineColor + '00');
+          return grad;
+        },
+        tension: 0.3,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1a1d27',
+          borderColor: '#2e3347',
+          borderWidth: 1,
+          titleColor: '#8892a4',
+          bodyColor: '#e2e8f0',
+          callbacks: {
+            label: ctx => `P/L: ${ctx.parsed.y >= 0 ? '+' : ''}${ctx.parsed.y.toFixed(2)}u`
+          }
+        }
+      },
+      scales: {
+        x: { display: false },
+        y: {
+          grid: { color: '#1e2235' },
+          ticks: { color: '#8892a4', callback: v => (v >= 0 ? '+' : '') + v.toFixed(1) + 'u' }
+        }
+      }
+    }
+  });
+}
+
+// ── Open bets ───────────────────────────────────────────────────────────────
+function buildOpenBets(bets) {
+  const open = bets.filter(b => b.win === 'P');
+  const wrap = document.getElementById('open-bets-wrap');
+  if (!open.length) { wrap.innerHTML = '<div class="empty">No open bets.</div>'; return; }
+  wrap.innerHTML = open.map(b => `
+    <div class="open-bet">
+      <div>
+        <div class="fixture">${esc(b.fixture)}</div>
+        <div class="meta">${esc(b.date)} · ${esc(b.league)} · ${esc(b.market)}</div>
+        <div class="meta">${esc(b.sel)}</div>
+      </div>
+      <div class="right">
+        <div class="stake">${b.stake.toFixed(2)}u</div>
+        <div class="odds-val">@ ${b.odds.toFixed(2)}</div>
+        <div style="margin-top:3px;"><span class="badge-pending">PENDING</span></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ── Filters & table ─────────────────────────────────────────────────────────
+function populateFilters(bets) {
+  const leagues = [...new Set(bets.filter(b => b.win !== 'P').map(b => b.league))].sort();
+  const books   = [...new Set(bets.filter(b => b.win !== 'P').map(b => b.book))].sort();
+  const fLeague = document.getElementById('f-league');
+  const fBook   = document.getElementById('f-book');
+  leagues.forEach(l => { const o = document.createElement('option'); o.value = l; o.textContent = l; fLeague.appendChild(o); });
+  books.forEach(b   => { const o = document.createElement('option'); o.value = b; o.textContent = b; fBook.appendChild(o); });
+}
+
+function applyFilters() {
+  const league = document.getElementById('f-league').value;
+  const book   = document.getElementById('f-book').value;
+  const result = document.getElementById('f-result').value;
+  const search = document.getElementById('f-search').value.toLowerCase();
+  const settled = allBets.filter(b => b.win !== 'P');
+  filteredBets = settled.filter(b => {
+    if (league && b.league !== league) return false;
+    if (book   && b.book   !== book)   return false;
+    if (result && b.win    !== result)  return false;
+    if (search && !b.fixture.toLowerCase().includes(search) && !b.sel.toLowerCase().includes(search)) return false;
+    return true;
+  });
+  currentPage = 0;
+  renderTable();
+}
+
+function renderTable() {
+  const tbody  = document.getElementById('bet-tbody');
+  const start  = currentPage * PAGE_SIZE;
+  const slice  = filteredBets.slice(start, start + PAGE_SIZE);
+  tbody.innerHTML = slice.map(b => {
+    const plStr = b.win === 'PU' ? '0.00' : (b.pl >= 0 ? '+' : '') + b.pl.toFixed(2);
+    const plCls = b.win === 'PU' ? 'pu' : b.pl >= 0 ? 'pos' : 'neg';
+    const badge = b.win === 'Y'  ? '<span class="badge badge-w">W</span>'
+                : b.win === 'N'  ? '<span class="badge badge-l">L</span>'
+                : '<span class="badge badge-pu">PU</span>';
+    return `
+      <tr>
+        <td class="td-date col-date">${esc(b.date)}</td>
+        <td class="col-book" style="color:var(--muted);font-size:11px;">${esc(b.book)}</td>
+        <td style="font-size:12px;color:var(--muted);">${esc(b.league)}</td>
+        <td class="td-fixture">${esc(b.fixture)}</td>
+        <td class="td-sel col-sel">${esc(b.sel)}</td>
+        <td class="col-mkt" style="font-size:11px;color:var(--muted);">${esc(b.market)}</td>
+        <td class="td-odds">${b.odds.toFixed(2)}</td>
+        <td class="td-stake">${b.stake.toFixed(2)}</td>
+        <td>${badge}</td>
+        <td class="td-pl ${plCls}">${plStr}</td>
+      </tr>`;
+  }).join('');
+
+  const total = filteredBets.length;
+  const pages = Math.ceil(total / PAGE_SIZE);
+  document.getElementById('pagination').innerHTML = `
+    <button onclick="goPage(${currentPage - 1})" ${currentPage === 0 ? 'disabled' : ''}>← Prev</button>
+    <span class="page-info">${total} bets · page ${currentPage + 1} / ${Math.max(1, pages)}</span>
+    <button onclick="goPage(${currentPage + 1})" ${currentPage >= pages - 1 ? 'disabled' : ''}>Next →</button>
+  `;
+}
+
+function goPage(p) {
+  const pages = Math.ceil(filteredBets.length / PAGE_SIZE);
+  currentPage = Math.max(0, Math.min(p, pages - 1));
+  renderTable();
+  window.scrollTo({ top: document.querySelector('.section-title:last-of-type')?.offsetTop - 20, behavior: 'smooth' });
+}
+
+function esc(s) {
+  return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+(async () => {
+  try {
+    allBets = await loadData();
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('content').style.display = '';
+    document.getElementById('last-updated').textContent =
+      `${allBets.length} bets · updated ${new Date().toLocaleString('fi-FI', { timeZone: 'Europe/Helsinki' })}`;
+
+    buildStats(allBets);
+    buildChart(allBets);
+    buildOpenBets(allBets);
+    populateFilters(allBets);
+    filteredBets = allBets.filter(b => b.win !== 'P');
+    renderTable();
+
+    document.getElementById('f-league').addEventListener('change', applyFilters);
+    document.getElementById('f-book').addEventListener('change', applyFilters);
+    document.getElementById('f-result').addEventListener('change', applyFilters);
+    document.getElementById('f-search').addEventListener('input', applyFilters);
+  } catch (e) {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('error').style.display = '';
+    document.getElementById('error').textContent = 'Failed to load data: ' + e.message;
+  }
+})();
+</script>
+</body>
+</html>
